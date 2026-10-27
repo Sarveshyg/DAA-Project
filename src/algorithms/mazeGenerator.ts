@@ -75,6 +75,89 @@ function createEmptyGrid(rows: number, cols: number): Cell[][] {
   return grid
 }
 
+function countWalls(cell: Cell): number {
+  let count = 0
+  if (cell.walls.top) count++
+  if (cell.walls.right) count++
+  if (cell.walls.bottom) count++
+  if (cell.walls.left) count++
+  return count
+}
+
+function applyBraid(
+  grid: Cell[][],
+  rows: number,
+  cols: number,
+  braidFactor: number,
+  steps: GenerationStep[],
+): void {
+  const clampedFactor = Math.max(0, Math.min(0.3, braidFactor))
+  if (clampedFactor <= 0) {
+    return
+  }
+
+  const deadEnds: Cell[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (countWalls(grid[r][c]) === 3) {
+        deadEnds.push(grid[r][c])
+      }
+    }
+  }
+
+  for (let i = deadEnds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const temp = deadEnds[i]
+    deadEnds[i] = deadEnds[j]
+    deadEnds[j] = temp
+  }
+
+  for (const cell of deadEnds) {
+    if (countWalls(cell) !== 3) {
+      continue
+    }
+    if (Math.random() >= clampedFactor) {
+      continue
+    }
+
+    const candidates: { neighbor: Cell; dir: Direction; opposite: Direction }[] = []
+    const deadEndCandidates: { neighbor: Cell; dir: Direction; opposite: Direction }[] = []
+
+    for (const offset of DIRECTIONS) {
+      if (!cell.walls[offset.dir]) {
+        continue
+      }
+      const nr = cell.row + offset.dr
+      const nc = cell.col + offset.dc
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) {
+        continue
+      }
+      const neighbor = grid[nr][nc]
+      const entry = { neighbor, dir: offset.dir, opposite: offset.opposite }
+      candidates.push(entry)
+      if (countWalls(neighbor) === 3) {
+        deadEndCandidates.push(entry)
+      }
+    }
+
+    const pool = deadEndCandidates.length > 0 ? deadEndCandidates : candidates
+    if (pool.length === 0) {
+      continue
+    }
+
+    const chosen = pool[Math.floor(Math.random() * pool.length)]
+    cell.walls[chosen.dir] = false
+    chosen.neighbor.walls[chosen.opposite] = false
+
+    steps.push({
+      type: 'braid',
+      current: { row: cell.row, col: cell.col },
+      next: { row: chosen.neighbor.row, col: chosen.neighbor.col },
+      direction: chosen.dir,
+    })
+  }
+}
+
 export function generateMaze(options: MazeGenerationOptions): MazeGenerationResult {
   const rows = options.rows
   const cols = options.cols
@@ -143,6 +226,8 @@ export function generateMaze(options: MazeGenerationOptions): MazeGenerationResu
       }
     }
   }
+
+  applyBraid(grid, rows, cols, options.braidFactor ?? 0, steps)
 
   return { grid, steps }
 }
