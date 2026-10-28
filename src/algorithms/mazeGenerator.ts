@@ -158,9 +158,36 @@ function applyBraid(
   }
 }
 
+function applyWeights(grid: Cell[][], rows: number, cols: number): void {
+  const totalCells = rows * cols
+  const targetWeightedCount = Math.round(totalCells * 0.25)
+  const indices = new Array<number>(totalCells)
+  for (let i = 0; i < totalCells; i++) {
+    indices[i] = i
+  }
+
+  for (let i = 0; i < targetWeightedCount; i++) {
+    const j = i + Math.floor(Math.random() * (totalCells - i))
+    const temp = indices[i]
+    indices[i] = indices[j]
+    indices[j] = temp
+
+    const idx = indices[i]
+    const r = Math.floor(idx / cols)
+    const c = idx % cols
+    grid[r][c].weight = 5
+  }
+}
+
 export function generateMaze(options: MazeGenerationOptions): MazeGenerationResult {
-  const rows = options.rows
-  const cols = options.cols
+  const rows = Math.max(1, Math.floor(options.rows))
+  const cols = Math.max(1, Math.floor(options.cols))
+  const braidFactor = options.braidFactor ?? 0
+  const weighted = options.weighted ?? false
+
+  const startRow = Math.max(0, Math.min(rows - 1, options.start?.row ?? 0))
+  const startCol = Math.max(0, Math.min(cols - 1, options.start?.col ?? 0))
+
   const grid = createEmptyGrid(rows, cols)
   const visited: boolean[][] = Array.from({ length: rows }, () =>
     new Array<boolean>(cols).fill(false),
@@ -168,9 +195,12 @@ export function generateMaze(options: MazeGenerationOptions): MazeGenerationResu
   const steps: GenerationStep[] = []
   const stack: GridCoord[] = []
 
-  visited[0][0] = true
-  stack.push({ row: 0, col: 0 })
-  steps.push({ type: 'visit', current: { row: 0, col: 0 } })
+  visited[startRow][startCol] = true
+  stack.push({ row: startRow, col: startCol })
+  steps.push({
+    type: 'visit',
+    current: { row: startRow, col: startCol },
+  })
 
   while (stack.length > 0) {
     const current = stack[stack.length - 1]
@@ -227,23 +257,10 @@ export function generateMaze(options: MazeGenerationOptions): MazeGenerationResu
     }
   }
 
-  applyBraid(grid, rows, cols, options.braidFactor ?? 0, steps)
+  applyBraid(grid, rows, cols, braidFactor, steps)
 
-  if (options.weighted) {
-    const totalCells = rows * cols
-    const targetWeightedCount = Math.round(totalCells * 0.25)
-    const indices = new Array<number>(totalCells)
-    for (let i = 0; i < totalCells; i++) {
-      indices[i] = i
-    }
-    for (let i = 0; i < targetWeightedCount; i++) {
-      const j = i + Math.floor(Math.random() * (totalCells - i))
-      const temp = indices[i]
-      indices[i] = indices[j]
-      indices[j] = temp
-      const idx = indices[i]
-      grid[Math.floor(idx / cols)][idx % cols].weight = 5
-    }
+  if (weighted) {
+    applyWeights(grid, rows, cols)
   }
 
   return { grid, steps }
