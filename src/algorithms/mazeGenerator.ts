@@ -229,5 +229,22 @@ export function generateMaze(options: MazeGenerationOptions): MazeGenerationResu
 
   applyBraid(grid, rows, cols, options.braidFactor ?? 0, steps)
 
+  if (options.weighted) {
+    const totalCells = rows * cols
+    const targetWeightedCount = Math.round(totalCells * 0.25)
+    const indices = new Array<number>(totalCells)
+    for (let i = 0; i < totalCells; i++) {
+      indices[i] = i
+    }
+    for (let i = 0; i < targetWeightedCount; i++) {
+      const j = i + Math.floor(Math.random() * (totalCells - i))
+      const temp = indices[i]
+      indices[i] = indices[j]
+      indices[j] = temp
+      const idx = indices[i]
+      grid[Math.floor(idx / cols)][idx % cols].weight = 5
+    }
+  }
+
   return { grid, steps }
 }
