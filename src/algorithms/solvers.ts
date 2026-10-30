@@ -41,6 +41,76 @@ interface DFSFrame {
   nextDirIndex: number
 }
 
+interface HeapNode {
+  row: number
+  col: number
+  cost: number
+}
+
+export class MinHeap {
+  private data: HeapNode[] = []
+
+  get size(): number {
+    return this.data.length
+  }
+
+  push(node: HeapNode): void {
+    this.data.push(node)
+    this.bubbleUp(this.data.length - 1)
+  }
+
+  pop(): HeapNode | undefined {
+    const length = this.data.length
+    if (length === 0) {
+      return undefined
+    }
+    const top = this.data[0]
+    const last = this.data.pop()!
+    if (length > 1) {
+      this.data[0] = last
+      this.sinkDown(0)
+    }
+    return top
+  }
+
+  private bubbleUp(index: number): void {
+    const node = this.data[index]
+    while (index > 0) {
+      const parentIndex = (index - 1) >> 1
+      const parent = this.data[parentIndex]
+      if (node.cost >= parent.cost) {
+        break
+      }
+      this.data[index] = parent
+      index = parentIndex
+    }
+    this.data[index] = node
+  }
+
+  private sinkDown(index: number): void {
+    const length = this.data.length
+    const node = this.data[index]
+    while (true) {
+      const leftIndex = (index << 1) + 1
+      const rightIndex = leftIndex + 1
+      let smallestIndex = index
+
+      if (leftIndex < length && this.data[leftIndex].cost < this.data[smallestIndex].cost) {
+        smallestIndex = leftIndex
+      }
+      if (rightIndex < length && this.data[rightIndex].cost < this.data[smallestIndex].cost) {
+        smallestIndex = rightIndex
+      }
+      if (smallestIndex === index) {
+        break
+      }
+      this.data[index] = this.data[smallestIndex]
+      index = smallestIndex
+    }
+    this.data[index] = node
+  }
+}
+
 export function solveDFS(grid: Cell[][]): SolverResult {
   const rows = grid.length
   const cols = grid[0].length
