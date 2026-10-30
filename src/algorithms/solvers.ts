@@ -22,13 +22,13 @@ export interface SolverResult {
   metrics: SolverMetrics
 }
 
-export interface NeighborOffset {
+interface NeighborOffset {
   dr: number
   dc: number
   dir: Direction
 }
 
-export const DIRECTIONS: readonly NeighborOffset[] = [
+const DIRECTIONS: readonly NeighborOffset[] = [
   { dr: 0, dc: 1, dir: 'right' },
   { dr: 1, dc: 0, dir: 'bottom' },
   { dr: 0, dc: -1, dir: 'left' },
@@ -47,7 +47,7 @@ interface HeapNode {
   cost: number
 }
 
-export class MinHeap {
+class MinHeap {
   private data: HeapNode[] = []
 
   get size(): number {
@@ -113,7 +113,21 @@ export class MinHeap {
 
 export function solveDFS(grid: Cell[][]): SolverResult {
   const rows = grid.length
-  const cols = grid[0].length
+  const cols = rows > 0 ? grid[0].length : 0
+  if (rows === 0 || cols === 0) {
+    return {
+      found: false,
+      path: [],
+      steps: [],
+      metrics: {
+        executionTimeMs: 0,
+        nodesVisited: 0,
+        pathLength: 0,
+        totalCost: 0,
+      },
+    }
+  }
+
   const targetRow = rows - 1
   const targetCol = cols - 1
   const visited: boolean[][] = Array.from({ length: rows }, () =>
@@ -123,6 +137,8 @@ export function solveDFS(grid: Cell[][]): SolverResult {
   const stack: DFSFrame[] = []
   let nodesVisited = 0
   let found = false
+
+  const startTime = performance.now()
 
   visited[0][0] = true
   nodesVisited++
@@ -180,15 +196,122 @@ export function solveDFS(grid: Cell[][]): SolverResult {
     steps.push({ row: coord.row, col: coord.col, state: 'path' })
   }
 
+  const executionTimeMs = performance.now() - startTime
+
   return {
     found,
     path,
     steps,
     metrics: {
-      executionTimeMs: 0,
+      executionTimeMs,
       nodesVisited,
       pathLength: found ? path.length - 1 : 0,
       totalCost,
+    },
+  }
+}
+
+export function solveDijkstra(grid: Cell[][]): SolverResult {
+  const rows = grid.length
+  const cols = rows > 0 ? grid[0].length : 0
+  if (rows === 0 || cols === 0) {
+    return {
+      found: false,
+      path: [],
+      steps: [],
+      metrics: {
+        executionTimeMs: 0,
+        nodesVisited: 0,
+        pathLength: 0,
+        totalCost: 0,
+      },
+    }
+  }
+
+  const targetRow = rows - 1
+  const targetCol = cols - 1
+  const dist: number[][] = Array.from({ length: rows }, () =>
+    new Array<number>(cols).fill(Infinity),
+  )
+  const settled: boolean[][] = Array.from({ length: rows }, () =>
+    new Array<boolean>(cols).fill(false),
+  )
+  const parent: (GridCoord | null)[][] = Array.from({ length: rows }, () =>
+    new Array<GridCoord | null>(cols).fill(null),
+  )
+  const steps: SolverStep[] = []
+  const heap = new MinHeap()
+  let nodesVisited = 0
+  let found = false
+
+  const startTime = performance.now()
+
+  dist[0][0] = 0
+  heap.push({ row: 0, col: 0, cost: 0 })
+  steps.push({ row: 0, col: 0, state: 'visiting' })
+
+  while (heap.size > 0) {
+    const current = heap.pop()!
+    if (settled[current.row][current.col]) {
+      continue
+    }
+
+    settled[current.row][current.col] = true
+    nodesVisited++
+    steps.push({ row: current.row, col: current.col, state: 'visited' })
+
+    if (current.row === targetRow && current.col === targetCol) {
+      found = true
+      break
+    }
+
+    const cell = grid[current.row][current.col]
+    for (const offset of DIRECTIONS) {
+      if (cell.walls[offset.dir]) {
+        continue
+      }
+
+      const nr = current.row + offset.dr
+      const nc = current.col + offset.dc
+      if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || settled[nr][nc]) {
+        continue
+      }
+
+      const newCost = current.cost + grid[nr][nc].weight
+      if (newCost < dist[nr][nc]) {
+        dist[nr][nc] = newCost
+        parent[nr][nc] = { row: current.row, col: current.col }
+        heap.push({ row: nr, col: nc, cost: newCost })
+        steps.push({ row: nr, col: nc, state: 'visiting' })
+      }
+    }
+  }
+
+  const path: GridCoord[] = []
+  if (found) {
+    let cursor: GridCoord | null = { row: targetRow, col: targetCol }
+    while (cursor !== null) {
+      path.push(cursor)
+      cursor = parent[cursor.row][cursor.col]
+    }
+    path.reverse()
+
+    for (const coord of path) {
+      steps.push({ row: coord.row, col: coord.col, state: 'path' })
+    }
+  }
+
+  const executionTimeMs = performance.now() - startTime
+
+  return {
+    found,
+    path,
+    steps,
+    metrics: {
+      executionTimeMs,
+      nodesVisited,
+      pathLength: found ? path.length - 1 : 0,
+      totalCost: found ? dist[targetRow][targetCol] : 0,
     },
   }
 }
