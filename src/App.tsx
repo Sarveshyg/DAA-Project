@@ -22,10 +22,11 @@ import {
   MazeCanvas,
 } from './components/MazeCanvas'
 import { ComplexityBenchmark } from './components/ComplexityBenchmark'
+import { DpSolverTab } from './components/DpSolverTab'
 
 type GridSizeOption = 15 | 30 | 50 | 80
 type AppPhase = 'idle' | 'generating' | 'racing' | 'paused' | 'finished'
-type DashboardTab = 'race' | 'benchmark'
+type DashboardTab = 'race' | 'dp' | 'benchmark'
 
 const GRID_SIZES: readonly GridSizeOption[] = [15, 30, 50, 80]
 
@@ -477,6 +478,17 @@ export function App() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('dp')}
+              className={`flex items-center border-b-2 px-3 text-xs font-medium transition ${
+                activeTab === 'dp'
+                  ? 'border-[#2563EB] text-[#18181B]'
+                  : 'border-transparent text-[#71717A] hover:text-[#18181B]'
+              }`}
+            >
+              Dynamic Programming
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('benchmark')}
               className={`flex items-center border-b-2 px-3 text-xs font-medium transition ${
                 activeTab === 'benchmark'
@@ -822,6 +834,8 @@ export function App() {
             </footer>
           </main>
         </div>
+      ) : activeTab === 'dp' ? (
+        <DpSolverTab sharedGrid={finalGridRef.current} />
       ) : (
         <ComplexityBenchmark braidPercent={braidPercent} weighted={weighted} />
       )}
